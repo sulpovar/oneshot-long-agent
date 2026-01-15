@@ -1,0 +1,10 @@
+Please summarize the following conversation. Focus on:
+- Key topics discussed
+- Important decisions or conclusions
+- User preferences or requirements mentioned
+- Any context needed for future conversation
+
+Conversation:
+{conversation_text}
+
+Provide a concise but informative summary (aim for 200-300 words).

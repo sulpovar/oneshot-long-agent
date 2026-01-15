@@ -1,0 +1,15 @@
+You previously summarized part of this conversation as:
+
+{existing_summary}
+
+Here is the continuation of the conversation that needs to be added to the summary:
+
+{conversation_text}
+
+Please create an updated summary that combines the previous summary with the new conversation turns. Focus on:
+- Key topics discussed
+- Important decisions or conclusions
+- User preferences or requirements mentioned
+- Any context needed for future conversation
+
+Keep the summary concise but informative (aim for 200-300 words).

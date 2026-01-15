@@ -4,6 +4,7 @@ from langchain_community.chat_models import ChatLiteLLM
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from config import settings
 from models import Message, Conversation, Artifact
+from prompt_loader import load_prompt
 from datetime import datetime
 import re
 
@@ -84,8 +85,9 @@ class HistoryCompactionService:
 
         # Call LLM to create summary using LangChain
         try:
+            system_prompt = load_prompt("summarization_system")
             response = await self.llm.ainvoke([
-                SystemMessage(content="You are a helpful assistant that creates concise summaries of conversations."),
+                SystemMessage(content=system_prompt),
                 HumanMessage(content=summary_prompt)
             ])
 
@@ -111,34 +113,18 @@ class HistoryCompactionService:
         conversation_text: str,
         existing_summary: Optional[str] = None
     ) -> str:
-        """Build prompt for summarizing conversation history."""
+        """Build prompt for summarizing conversation history using templates."""
         if existing_summary:
-            return f"""You previously summarized part of this conversation as:
-
-{existing_summary}
-
-Here is the continuation of the conversation that needs to be added to the summary:
-
-{conversation_text}
-
-Please create an updated summary that combines the previous summary with the new conversation turns. Focus on:
-- Key topics discussed
-- Important decisions or conclusions
-- User preferences or requirements mentioned
-- Any context needed for future conversation
-
-Keep the summary concise but informative (aim for 200-300 words)."""
+            return load_prompt(
+                "summarization_update",
+                existing_summary=existing_summary,
+                conversation_text=conversation_text
+            )
         else:
-            return f"""Please summarize the following conversation. Focus on:
-- Key topics discussed
-- Important decisions or conclusions
-- User preferences or requirements mentioned
-- Any context needed for future conversation
-
-Conversation:
-{conversation_text}
-
-Provide a concise but informative summary (aim for 200-300 words)."""
+            return load_prompt(
+                "summarization_initial",
+                conversation_text=conversation_text
+            )
 
     async def prepare_context_for_llm(
         self,
@@ -152,16 +138,25 @@ Provide a concise but informative summary (aim for 200-300 words)."""
         """
         context_messages = []
 
-        # Add system message
-        system_content = "You are a helpful AI assistant."
+        # Build system message using prompt templates
+        system_content = load_prompt("assistant_system")
 
         # Add compacted history if it exists
         if conversation.compacted_history:
-            system_content += f"\n\nContext from earlier in the conversation:\n{conversation.compacted_history}"
+            system_content += load_prompt(
+                "context_history",
+                compacted_history=conversation.compacted_history
+            )
 
         # Add current artifact if it exists
         if current_artifact:
-            system_content += f"\n\nCurrent artifact ({current_artifact.artifact_type}):\nTitle: {current_artifact.title}\n\n```{current_artifact.language or ''}\n{current_artifact.content}\n```"
+            system_content += load_prompt(
+                "context_artifact",
+                artifact_type=current_artifact.artifact_type,
+                title=current_artifact.title,
+                language=current_artifact.language or '',
+                content=current_artifact.content
+            )
 
         context_messages.append(SystemMessage(content=system_content))
 

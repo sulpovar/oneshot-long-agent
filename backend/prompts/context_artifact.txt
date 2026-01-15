@@ -1,0 +1,7 @@
+
+Current artifact ({artifact_type}):
+Title: {title}
+
+```{language}
+{content}
+```
