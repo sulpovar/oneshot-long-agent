@@ -1,6 +1,6 @@
 import tiktoken
 from typing import List, Dict, Any, Optional, Tuple
-from langchain.chat_models import init_chat_model
+from langchain_community.chat_models import ChatLiteLLM
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from config import settings
 from models import Message, Conversation, Artifact
@@ -9,33 +9,26 @@ import re
 
 
 class HistoryCompactionService:
-    """Service for managing conversation history compaction using LangChain."""
+    """Service for managing conversation history compaction using LangChain + LiteLLM."""
 
     def __init__(self, model: str = None):
         self.model_name = model or settings.default_model
         self.max_tokens = settings.max_history_tokens
         self.keep_recent = settings.keep_recent_messages
 
-        # Initialize LangChain chat model
+        # Initialize LangChain chat model with LiteLLM backend
         self.llm = self._initialize_llm()
 
     def _initialize_llm(self):
-        """Initialize the appropriate LangChain chat model based on model name."""
-        # Use LangChain's init_chat_model which auto-detects the provider
-        return init_chat_model(
-            self.model_name,
-            model_provider=self._detect_provider(),
-            temperature=0.3
+        """
+        Initialize ChatLiteLLM which uses LiteLLM under the hood.
+        This gives us LangChain's interface with LiteLLM's multi-provider support.
+        """
+        return ChatLiteLLM(
+            model=self.model_name,
+            temperature=0.3,
+            # LiteLLM will automatically detect the provider from the model name
         )
-
-    def _detect_provider(self) -> Optional[str]:
-        """Detect the LLM provider from model name."""
-        model_lower = self.model_name.lower()
-        if "gpt" in model_lower or "openai" in model_lower:
-            return "openai"
-        elif "claude" in model_lower or "anthropic" in model_lower:
-            return "anthropic"
-        return None
 
     def count_tokens(self, text: str) -> int:
         """Count tokens in text using tiktoken."""

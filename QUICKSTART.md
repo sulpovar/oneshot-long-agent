@@ -112,7 +112,15 @@ You can use any model supported by LiteLLM. Some examples:
 - `claude-3-sonnet-20240229`
 
 ### Other Providers
-LangChain supports many other providers including Azure OpenAI, Google PaLM, Cohere, and more. Check the [LangChain documentation](https://python.langchain.com/docs/integrations/chat/) for the full list.
+Thanks to the LiteLLM integration, you can use 100+ LLM providers! Just specify the model name according to [LiteLLM's model naming convention](https://docs.litellm.ai/docs/providers). Examples:
+
+- **Azure OpenAI**: `azure/gpt-4`
+- **Google PaLM**: `palm/chat-bison`
+- **Cohere**: `command-nightly`
+- **Replicate**: `replicate/llama-2-70b-chat`
+- **Hugging Face**: `huggingface/bigcode/starcoder`
+
+LiteLLM automatically handles authentication and API differences across providers.
 
 ## Troubleshooting
 
