@@ -1,6 +1,7 @@
 import tiktoken
 from typing import List, Dict, Any, Optional, Tuple
-from litellm import acompletion
+from langchain.chat_models import init_chat_model
+from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from config import settings
 from models import Message, Conversation, Artifact
 from datetime import datetime
@@ -8,17 +9,38 @@ import re
 
 
 class HistoryCompactionService:
-    """Service for managing conversation history compaction."""
+    """Service for managing conversation history compaction using LangChain."""
 
     def __init__(self, model: str = None):
-        self.model = model or settings.default_model
+        self.model_name = model or settings.default_model
         self.max_tokens = settings.max_history_tokens
         self.keep_recent = settings.keep_recent_messages
+
+        # Initialize LangChain chat model
+        self.llm = self._initialize_llm()
+
+    def _initialize_llm(self):
+        """Initialize the appropriate LangChain chat model based on model name."""
+        # Use LangChain's init_chat_model which auto-detects the provider
+        return init_chat_model(
+            self.model_name,
+            model_provider=self._detect_provider(),
+            temperature=0.3
+        )
+
+    def _detect_provider(self) -> Optional[str]:
+        """Detect the LLM provider from model name."""
+        model_lower = self.model_name.lower()
+        if "gpt" in model_lower or "openai" in model_lower:
+            return "openai"
+        elif "claude" in model_lower or "anthropic" in model_lower:
+            return "anthropic"
+        return None
 
     def count_tokens(self, text: str) -> int:
         """Count tokens in text using tiktoken."""
         try:
-            encoding = tiktoken.encoding_for_model(self.model)
+            encoding = tiktoken.encoding_for_model(self.model_name)
         except KeyError:
             # Fallback to cl100k_base for unknown models
             encoding = tiktoken.get_encoding("cl100k_base")
@@ -49,7 +71,7 @@ class HistoryCompactionService:
         existing_summary: Optional[str] = None
     ) -> Tuple[str, List[Message]]:
         """
-        Compact older messages into a summary, keeping recent messages intact.
+        Compact older messages into a summary using LangChain, keeping recent messages intact.
 
         Returns:
             Tuple of (summary, recent_messages)
@@ -67,24 +89,14 @@ class HistoryCompactionService:
         # Create summarization prompt
         summary_prompt = self._build_summarization_prompt(conversation_text, existing_summary)
 
-        # Call LLM to create summary
+        # Call LLM to create summary using LangChain
         try:
-            response = await acompletion(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are a helpful assistant that creates concise summaries of conversations."
-                    },
-                    {
-                        "role": "user",
-                        "content": summary_prompt
-                    }
-                ],
-                temperature=0.3,
-            )
+            response = await self.llm.ainvoke([
+                SystemMessage(content="You are a helpful assistant that creates concise summaries of conversations."),
+                HumanMessage(content=summary_prompt)
+            ])
 
-            summary = response.choices[0].message.content.strip()
+            summary = response.content.strip()
 
         except Exception as e:
             print(f"Error during compaction: {e}")
@@ -140,10 +152,10 @@ Provide a concise but informative summary (aim for 200-300 words)."""
         conversation: Conversation,
         messages: List[Message],
         current_artifact: Optional[Artifact] = None
-    ) -> List[Dict[str, Any]]:
+    ) -> List[Any]:
         """
-        Prepare the full context to send to the LLM, including compacted history,
-        recent messages, and current artifact.
+        Prepare the full context to send to the LLM using LangChain messages,
+        including compacted history, recent messages, and current artifact.
         """
         context_messages = []
 
@@ -158,17 +170,16 @@ Provide a concise but informative summary (aim for 200-300 words)."""
         if current_artifact:
             system_content += f"\n\nCurrent artifact ({current_artifact.artifact_type}):\nTitle: {current_artifact.title}\n\n```{current_artifact.language or ''}\n{current_artifact.content}\n```"
 
-        context_messages.append({
-            "role": "system",
-            "content": system_content
-        })
+        context_messages.append(SystemMessage(content=system_content))
 
-        # Add recent messages
+        # Add recent messages as LangChain message objects
         for msg in messages:
-            context_messages.append({
-                "role": msg.role,
-                "content": msg.content
-            })
+            if msg.role == "user":
+                context_messages.append(HumanMessage(content=msg.content))
+            elif msg.role == "assistant":
+                context_messages.append(AIMessage(content=msg.content))
+            elif msg.role == "system":
+                context_messages.append(SystemMessage(content=msg.content))
 
         return context_messages
 

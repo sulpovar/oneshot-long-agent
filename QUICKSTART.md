@@ -112,7 +112,7 @@ You can use any model supported by LiteLLM. Some examples:
 - `claude-3-sonnet-20240229`
 
 ### Other Providers
-LiteLLM supports many other providers. Check the [LiteLLM documentation](https://docs.litellm.ai/docs/providers) for the full list.
+LangChain supports many other providers including Azure OpenAI, Google PaLM, Cohere, and more. Check the [LangChain documentation](https://python.langchain.com/docs/integrations/chat/) for the full list.
 
 ## Troubleshooting
 

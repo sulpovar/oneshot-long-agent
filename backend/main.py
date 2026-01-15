@@ -18,7 +18,6 @@ from schemas import (
 )
 from compaction_service import HistoryCompactionService
 from config import settings
-from litellm import acompletion
 from datetime import datetime
 
 # Set API keys from settings
@@ -198,15 +197,10 @@ async def chat(
         current_artifact
     )
 
-    # Call LLM
+    # Call LLM using LangChain
     try:
-        response = await acompletion(
-            model=model,
-            messages=context_messages,
-            temperature=0.7,
-        )
-
-        assistant_content = response.choices[0].message.content
+        response = await compaction_service.llm.ainvoke(context_messages)
+        assistant_content = response.content
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error calling LLM: {str(e)}")
